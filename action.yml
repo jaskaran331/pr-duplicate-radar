@@ -1,0 +1,54 @@
+name: PR Duplicate Radar
+description: Group near-duplicate pull requests and write a report to the job summary
+author: Jaskaran Raju
+
+inputs:
+  repository:
+    description: Repository to scan, as owner/repo
+    required: false
+    default: ${{ github.repository }}
+  threshold:
+    description: Similarity (0-1) needed to group two pull requests
+    required: false
+    default: "0.35"
+  include-files:
+    description: Also compare changed-file lists
+    required: false
+    default: "false"
+  fail-on-duplicates:
+    description: Fail the job when duplicate clusters are found
+    required: false
+    default: "false"
+  token:
+    description: GitHub token with pull-request read access
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+    - name: Scan for duplicate pull requests
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        RADAR_REPO: ${{ inputs.repository }}
+        RADAR_THRESHOLD: ${{ inputs.threshold }}
+        RADAR_INCLUDE_FILES: ${{ inputs.include-files }}
+        RADAR_FAIL: ${{ inputs.fail-on-duplicates }}
+      run: |
+        args=("$RADAR_REPO" --threshold "$RADAR_THRESHOLD")
+        if [ "$RADAR_INCLUDE_FILES" = "true" ]; then
+          args+=(--include-files)
+        fi
+        if [ "$RADAR_FAIL" = "true" ]; then
+          args+=(--fail-on-duplicates)
+        fi
+        PYTHONPATH="$GITHUB_ACTION_PATH/src" python -m pr_radar "${args[@]}" \
+          | tee -a "$GITHUB_STEP_SUMMARY"
+
+branding:
+  icon: copy
+  color: purple
